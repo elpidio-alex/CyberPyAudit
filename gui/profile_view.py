@@ -1,3 +1,10 @@
+"""
+Date : 08/07/2026
+Auteur : Elpidio Alexis AMOUSSOU
+Email : amoussouelpidioalexis@gmail.com
+
+"""
+
 # =============================================================
 # gui/profile_view.py — Vue "Mon Profil"
 # CyberPyAudit — Modification du nom d'utilisateur et mot de passe

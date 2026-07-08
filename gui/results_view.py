@@ -1,3 +1,10 @@
+"""
+Date : 08/07/2026
+Auteur : Elpidio Alexis AMOUSSOU
+Email : amoussouelpidioalexis@gmail.com
+
+"""
+
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 from pdf_export import export_pdf

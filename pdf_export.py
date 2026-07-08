@@ -1,3 +1,10 @@
+"""
+Date : 08/07/2026
+Auteur : Elpidio Alexis AMOUSSOU
+Email : amoussouelpidioalexis@gmail.com
+
+"""
+
 # =============================================================
 # pdf_export.py — Génération de rapports PDF
 # CyberPyAudit — Outil d'audit réseau

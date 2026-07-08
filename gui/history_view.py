@@ -1,3 +1,10 @@
+"""
+Date : 08/07/2026
+Auteur : Elpidio Alexis AMOUSSOU
+Email : amoussouelpidioalexis@gmail.com
+
+"""
+
 import tkinter as tk
 from tkinter import ttk, messagebox
 from db import get_user_scans, get_scan_detail, delete_scan

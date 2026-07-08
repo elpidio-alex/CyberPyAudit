@@ -1,3 +1,9 @@
+"""
+Date : 08/07/2026
+Auteur : Elpidio Alexis AMOUSSOU
+Email : amoussouelpidioalexis@gmail.com
+
+"""
 # =============================================================
 # scanner.py — Module de scan réseau
 # CyberPyAudit — Outil d'audit réseau

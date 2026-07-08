@@ -1,3 +1,10 @@
+"""
+Date : 08/07/2026
+Auteur : Elpidio Alexis AMOUSSOU
+Email : amoussouelpidioalexis@gmail.com
+
+"""
+
 # =============================================================
 # db.py — Couche d'accès à la base de données MySQL
 # CyberPyAudit — Outil d'audit réseau
