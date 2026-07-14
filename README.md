@@ -1,11 +1,3 @@
-
-"""
-Date : 08/07/2026
-Auteur : Elpidio Alexis AMOUSSOU
-Email : amoussouelpidioalexis@gmail.com
-
-"""
-
 # CyberPyAudit 🛡️
 
 Outil d'audit et de test d'intrusion réseau développé en Python,
