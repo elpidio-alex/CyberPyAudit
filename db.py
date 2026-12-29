@@ -24,11 +24,14 @@ Email : amoussouelpidioalexis@gmail.com
 import mysql.connector
 from mysql.connector import Error
 import os
+from pathlib import Path
 from dotenv import load_dotenv
 
 # ── Configuration de connexion ─────────────────────────────
-# Paramètres de connexion à la base de données locale.
-# Modifier "user" et "password" selon l'environnement.
+# Lue dans le fichier .env (voir .env.example) : aucun identifiant
+# ne doit être écrit dans le code.
+load_dotenv(Path(__file__).resolve().parent / ".env")
+
 DB_CONFIG = {
     "host":     os.getenv("DB_HOST",     "localhost"),
     "user":     os.getenv("DB_USER",     "root"),
@@ -98,7 +101,6 @@ def create_user(username, email, password_hash):
         cursor.close()
         conn.close()
 
-# bibli de postgresql psycopg2
 
 def get_user_by_email(email):
     """
@@ -148,6 +150,14 @@ def get_user_by_username(username):
 # GESTION DES SCANS
 # =============================================================
 
+def _couper(valeur, longueur):
+    """
+    Ramène un texte à la taille de sa colonne. MySQL refuserait sinon la
+    ligne, et tout un scan serait perdu pour un nom d'OS trop long.
+    """
+    return valeur[:longueur] if isinstance(valeur, str) else valeur
+
+
 def save_scan(user_id, result):
     """
     Sauvegarde un résultat de scan complet en base de données.
@@ -178,8 +188,8 @@ def save_scan(user_id, result):
             "INSERT INTO scans (user_id, type, target) "
             "VALUES (%s, %s, %s)",
             (user_id,
-             result.get("type",   "?"),
-             result.get("target", "?"))
+             _couper(result.get("type",   "?"), 63),
+             _couper(result.get("target", "?"), 127))
         )
         # Récupération de l'id du scan pour les tables liées
         scan_id = cursor.lastrowid
@@ -192,11 +202,11 @@ def save_scan(user_id, result):
                 "(scan_id, ip, hostname, status, mac, vendor) "
                 "VALUES (%s, %s, %s, %s, %s, %s)",
                 (scan_id,
-                 h.get("ip"),
-                 h.get("hostname"),
-                 h.get("status"),
-                 h.get("mac"),
-                 h.get("vendor"))
+                 _couper(h.get("ip"), 63),
+                 _couper(h.get("hostname"), 255),
+                 _couper(h.get("status"), 31),
+                 _couper(h.get("mac"), 63),
+                 _couper(h.get("vendor"), 127))
             )
 
         # ── 3. Insertion des ports et services ───────────────
@@ -208,12 +218,12 @@ def save_scan(user_id, result):
                 "service, version) "
                 "VALUES (%s, %s, %s, %s, %s, %s, %s)",
                 (scan_id,
-                 p.get("host"),
+                 _couper(p.get("host"), 63),
                  p.get("port"),
-                 p.get("proto"),
-                 p.get("state"),
-                 p.get("service"),
-                 p.get("version"))
+                 _couper(p.get("proto"), 15),
+                 _couper(p.get("state"), 31),
+                 _couper(p.get("service"), 63),
+                 _couper(p.get("version"), 127))
             )
 
         # ── 4. Insertion des vulnérabilités ──────────────────
@@ -226,8 +236,8 @@ def save_scan(user_id, result):
                 "(scan_id, cve, host, details) "
                 "VALUES (%s, %s, %s, %s)",
                 (scan_id,
-                 v.get("cve"),
-                 v.get("host"),
+                 _couper(v.get("cve"), 127),
+                 _couper(v.get("host"), 127),
                  v.get("details"))
             )
 

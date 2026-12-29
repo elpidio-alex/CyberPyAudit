@@ -1,9 +1,6 @@
-"""
-Date : 08/07/2026
-Auteur : Elpidio Alexis AMOUSSOU
-Email : amoussouelpidioalexis@gmail.com
-
-"""
+# Date : 08/07/2026
+# Auteur : Elpidio Alexis AMOUSSOU
+# Email : amoussouelpidioalexis@gmail.com
 
 mysql-connector-python>=8.0.0
 python-nmap>=0.7.1
