@@ -15,15 +15,24 @@ Email : amoussouelpidioalexis@gmail.com
 #   - Algorithme : PBKDF2-HMAC-SHA256 (standard NIST)
 #   - Sel aléatoire : 32 octets (os.urandom) par mot de passe
 #   - Itérations   : 100 000 (recommandation OWASP 2023)
-#   - Stockage     : "sel_hex:hash_hex" dans la colonne
+#   - Stockage     : "iterations:sel_hex:hash_hex" dans la colonne
 #                    password_hash de la table users
 #
 # Aucun mot de passe n'est jamais stocké en clair.
 # =============================================================
 
 import hashlib
+import hmac
 import os
-from db import create_user, get_user_by_email, get_user_by_username
+import re
+from db import create_user, get_user_by_email, get_user_by_username, update_user
+
+# Recommandation OWASP pour PBKDF2-HMAC-SHA256
+ITERATIONS = 600_000
+# Comptes créés avant ce réglage (hash au format "sel:hash")
+ITERATIONS_ANCIENNES = 100_000
+
+FORMAT_EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 
 
 # =============================================================
@@ -36,9 +45,9 @@ def _hash_password(password: str) -> str:
 
     Processus :
         1. Génération d'un sel aléatoire de 32 octets
-        2. Dérivation de clé avec 100 000 itérations SHA-256
+        2. Dérivation de clé avec ITERATIONS itérations SHA-256
         3. Encodage en hexadécimal
-        4. Concaténation : "sel_hex:hash_hex"
+        4. Concaténation : "iterations:sel_hex:hash_hex"
 
     Le sel unique par mot de passe protège contre les attaques
     par tables arc-en-ciel (rainbow tables).
@@ -47,7 +56,7 @@ def _hash_password(password: str) -> str:
         password (str) : mot de passe en clair saisi par l'user
 
     Retourne :
-        str : chaîne "sel_hex:hash_hex" à stocker en base
+        str : chaîne "iterations:sel_hex:hash_hex" à stocker en base
     """
     # Génération d'un sel cryptographiquement aléatoire
     salt = os.urandom(32)
@@ -59,11 +68,11 @@ def _hash_password(password: str) -> str:
         "sha256",                   # Algorithme de hachage
         password.encode("utf-8"),   # Mot de passe encodé en bytes
         salt,                       # Sel aléatoire unique
-        100_000                     # Nombre d'itérations
+        ITERATIONS                  # Nombre d'itérations
     )
 
-    # Format de stockage : "sel_hex:hash_hex"
-    return salt.hex() + ":" + key.hex()
+    # Format de stockage : "iterations:sel_hex:hash_hex"
+    return f"{ITERATIONS}:{salt.hex()}:{key.hex()}"
 
 
 def _verify_password(password: str, stored_hash: str) -> bool:
@@ -77,14 +86,15 @@ def _verify_password(password: str, stored_hash: str) -> bool:
 
     Paramètres :
         password    (str) : mot de passe saisi par l'utilisateur
-        stored_hash (str) : hash stocké en base "sel_hex:hash_hex"
+        stored_hash (str) : hash stocké en base "iterations:sel_hex:hash_hex"
 
     Retourne :
         bool : True si le mot de passe est correct, False sinon
     """
     try:
         # Séparation du sel et du hash
-        salt_hex, key_hex = stored_hash.split(":")
+        *prefixe, salt_hex, key_hex = stored_hash.split(":")
+        iterations = int(prefixe[0]) if prefixe else ITERATIONS_ANCIENNES
 
         # Reconversion du sel de hex vers bytes
         salt = bytes.fromhex(salt_hex)
@@ -94,11 +104,11 @@ def _verify_password(password: str, stored_hash: str) -> bool:
             "sha256",
             password.encode("utf-8"),
             salt,
-            100_000  # Doit être identique à _hash_password
+            iterations
         )
 
         # Comparaison sécurisée des deux hash
-        return key.hex() == key_hex
+        return hmac.compare_digest(key.hex(), key_hex)
 
     except Exception:
         # En cas de format invalide → mot de passe incorrect
@@ -138,7 +148,6 @@ def register(username: str, email: str, password: str) -> dict:
     # strip() supprime les espaces en début/fin de chaîne
     username = username.strip()
     email    = email.strip().lower()  # email toujours en minuscules
-    password = password.strip()
 
     # ── Validation 1 : champs obligatoires ──────────────────
     if not username or not email or not password:
@@ -157,7 +166,7 @@ def register(username: str, email: str, password: str) -> dict:
 
     # ── Validation 3 : format email basique ─────────────────
     # Vérification minimale : présence de @ et d'un point
-    if "@" not in email or "." not in email:
+    if not FORMAT_EMAIL.fullmatch(email):
         return {
             "success": False,
             "error": "Adresse email invalide."
@@ -173,21 +182,21 @@ def register(username: str, email: str, password: str) -> dict:
 
     # ── Validation 5 : unicité du username ──────────────────
     # Requête en base pour vérifier la disponibilité
-    if get_user_by_username(username):
-        return {
-            "success": False,
-            "error": "Ce nom d'utilisateur est déjà pris."
-        }
-
-    # ── Validation 6 : unicité de l'email ───────────────────
-    if get_user_by_email(email):
-        return {
-            "success": False,
-            "error": "Cette adresse email est déjà utilisée."
-        }
-
-    # ── Création du compte ───────────────────────────────────
     try:
+        if get_user_by_username(username):
+            return {
+                "success": False,
+                "error": "Ce nom d'utilisateur est déjà pris."
+            }
+
+        # ── Validation 6 : unicité de l'email ───────────────────
+        if get_user_by_email(email):
+            return {
+                "success": False,
+                "error": "Cette adresse email est déjà utilisée."
+            }
+
+        # ── Création du compte ───────────────────────────────────
         # Hash sécurisé du mot de passe avant stockage
         password_hash = _hash_password(password)
 
@@ -213,10 +222,8 @@ def login(email: str, password: str) -> dict:
         3. Vérification du mot de passe par comparaison de hash
         4. Retour des informations publiques de l'utilisateur
 
-    Note sécurité : en cas d'email introuvable ou de mauvais
-    mot de passe, les messages d'erreur sont intentionnellement
-    distincts pour aider l'utilisateur (contexte application
-    interne — à unifier pour une app publique).
+    Note sécurité : email inconnu et mauvais mot de passe donnent le
+    même message, pour ne pas révéler quels emails ont un compte.
 
     Paramètres :
         email    (str) : adresse email saisie
@@ -228,7 +235,6 @@ def login(email: str, password: str) -> dict:
     """
     # ── Nettoyage des entrées ────────────────────────────────
     email    = email.strip().lower()
-    password = password.strip()
 
     # ── Validation : champs non vides ───────────────────────
     if not email or not password:
@@ -238,26 +244,31 @@ def login(email: str, password: str) -> dict:
         }
 
     # ── Recherche de l'utilisateur en base ──────────────────
-    user = get_user_by_email(email)
-    if not user:
+    try:
+        user = get_user_by_email(email)
+    except ConnectionError as e:
+        # Sans ce retour, un MySQL éteint laisserait l'écran muet
+        return {"success": False, "error": str(e)}
+
+    # Avant, les espaces autour du mot de passe étaient supprimés à
+    # l'inscription : on accepte encore ces comptes.
+    stored_hash = user["password_hash"] if user else ""
+    if not user or not (
+        _verify_password(password, stored_hash)
+        or (password != password.strip()
+            and _verify_password(password.strip(), stored_hash))
+    ):
         return {
             "success": False,
-            "error": "Aucun compte trouvé avec cet email."
+            "error": "Email ou mot de passe incorrect."
         }
 
-    # ── Vérification du mot de passe ────────────────────────
-    # Comparaison du hash du mot de passe saisi avec le hash
-    # stocké en base — le mot de passe en clair n'est jamais
-    # comparé directement
-    if not _verify_password(password, user["password_hash"]):
-        return {
-            "success": False,
-            "error": "Mot de passe incorrect."
-        }
-
-    # ── Connexion réussie ────────────────────────────────────
-    # Seules les données publiques sont retournées
-    # (pas le password_hash ni created_at)
+    # Ancien hash : on le renforce, le mot de passe étant connu ici
+    if not stored_hash.startswith(f"{ITERATIONS}:"):
+        try:
+            update_user(user["id"], new_password_hash=_hash_password(password))
+        except Exception:
+            pass  # la connexion reste valable, on réessaiera
 
     return {
         "success": True,

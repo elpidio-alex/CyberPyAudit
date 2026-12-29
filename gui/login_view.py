@@ -6,7 +6,10 @@ Email : amoussouelpidioalexis@gmail.com
 """
 
 import tkinter as tk
+from pathlib import Path
 from auth import login, register
+
+BASE_DIR = Path(__file__).resolve().parent.parent
 
 
 class LoginView(tk.Frame):
@@ -56,7 +59,7 @@ class LoginView(tk.Frame):
         # Logo PNG centré dans le bandeau (fallback emoji si fichier absent)
         try:
             from tkinter import PhotoImage
-            self._logo = PhotoImage(file="logo.png").subsample(7, 7)
+            self._logo = PhotoImage(file=str(BASE_DIR / "logo.png")).subsample(7, 7)
             tk.Label(
                 left, image=self._logo,
                 bg=self.C["sidebar_bg"],
@@ -272,7 +275,7 @@ class LoginView(tk.Frame):
         En cas d'échec : affiche le message d'erreur renvoyé par auth.py.
         """
         email    = self._entry_email.get().strip()
-        password = self._entry_password.get().strip()
+        password = self._entry_password.get()
 
         res = login(email, password)
         if res["success"]:
@@ -291,7 +294,7 @@ class LoginView(tk.Frame):
         """
         username = self._entry_username.get().strip()
         email    = self._entry_email.get().strip()
-        password = self._entry_password.get().strip()
+        password = self._entry_password.get()
 
         res = register(username, email, password)
         if res["success"]:
