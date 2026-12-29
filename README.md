@@ -4,7 +4,7 @@ Outil d'audit et de test d'intrusion réseau développé en Python,
 avec interface graphique Tkinter et base de données MySQL.
 
 Projet réalisé dans le cadre du cours **CSC 242 — Algorithmes &
-Programmation Structurée avec Python II** (L2 Cybersécurité,
+Programmation Structurée avec Python II** (L1 Cybersécurité,
 iPNet Institute of Technology, Lomé — Togo).
 
 ---
