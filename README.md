@@ -1,4 +1,3 @@
-
 """
 Date : 08/07/2026
 Auteur : Elpidio Alexis AMOUSSOU
@@ -25,7 +24,7 @@ iPNet Institute of Technology, Lomé — Togo).
 | 💻 OS Fingerprinting | Identifie les systèmes d'exploitation | `-O` |
 | 🔎 Audit Services & Vulnérabilités | Ports ouverts, versions, CVE | `-sV --script vuln` |
 
-- **Authentification sécurisée** — PBKDF2-HMAC-SHA256, sel aléatoire, 100 000 itérations
+- **Authentification sécurisée** — PBKDF2-HMAC-SHA256, sel aléatoire, 600 000 itérations
 - **Base de données MySQL** — historique complet des scans par utilisateur
 - **Export PDF** — rapport d'audit généré automatiquement avec fpdf2
 - **Interface graphique** — Tkinter avec sidebar rétractable
@@ -108,6 +107,16 @@ python main.py
 - **mysql-connector-python** — connexion MySQL
 - **fpdf2** — génération de PDF
 - **tkinter** — interface graphique (stdlib Python)
+
+---
+
+## Tests
+
+```bash
+python -m unittest discover tests
+```
+
+Les tests n'utilisent ni MySQL ni Nmap.
 
 ---
 
