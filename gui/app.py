@@ -6,6 +6,7 @@ Email : amoussouelpidioalexis@gmail.com
 """
 
 import tkinter as tk
+from tkinter import ttk
 from pathlib import Path
 from gui.login_view import LoginView
 from gui.main_view import MainView
@@ -50,6 +51,10 @@ class App(tk.Tk):
         self.geometry("1280x800")       # taille initiale au lancement
         self.minsize(1050, 680)         # taille minimale redimensionnable
         self.configure(bg=COLORS["bg"])
+
+        # Le thème natif de Windows ignore la couleur de fond des en-têtes de
+        # tableaux : leur texte blanc y devenait illisible
+        ttk.Style(self).theme_use("clam")
 
         # ── Icône Windows ────────────────────────────────────
         # Affichée dans la barre des tâches et la barre de titre.
