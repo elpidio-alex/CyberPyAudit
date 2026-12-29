@@ -12,6 +12,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import auth
+import db
 import nmap
 import scanner
 from pdf_export import export_pdf
@@ -85,6 +86,19 @@ class TestAuth(unittest.TestCase):
                 mock.patch.object(auth, "get_user_by_username", side_effect=ConnectionError("éteint")):
             self.assertIn("éteint", auth.login("u@x.fr", "secret1")["error"])
             self.assertIn("éteint", auth.register("user", "u@x.fr", "secret1")["error"])
+
+
+class TestProprietaire(unittest.TestCase):
+    def test_un_scan_n_est_accessible_qu_a_son_auteur(self):
+        connexion = mock.MagicMock()
+        curseur = connexion.cursor.return_value
+        curseur.fetchone.return_value = None
+        with mock.patch.object(db, "get_connection", return_value=connexion):
+            self.assertIsNone(db.get_scan_detail(5, 7))
+            db.delete_scan(5, 7)
+        for appel in curseur.execute.call_args_list:
+            self.assertIn("user_id = %s", appel.args[0])
+            self.assertEqual(appel.args[1], (5, 7))
 
 
 if __name__ == "__main__":

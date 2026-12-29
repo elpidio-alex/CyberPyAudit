@@ -291,7 +291,7 @@ def get_user_scans(user_id):
         conn.close()
 
 
-def get_scan_detail(scan_id):
+def get_scan_detail(scan_id, user_id):
     """
     Retourne le résultat complet d'un scan depuis la base.
 
@@ -301,18 +301,20 @@ def get_scan_detail(scan_id):
 
     Paramètres :
         scan_id (int) : identifiant du scan à charger
+        user_id (int) : propriétaire du scan (aucun autre n'y accède)
 
     Retourne :
         dict : résultat complet avec clés :
                type, target, date, hosts, ports, vulns
-        None : si le scan n'existe pas
+        None : si le scan n'existe pas ou appartient à un autre
     """
     conn = get_connection()
     cursor = conn.cursor(dictionary=True)
     try:
         # Métadonnées principales du scan
         cursor.execute(
-            "SELECT * FROM scans WHERE id = %s", (scan_id,))
+            "SELECT * FROM scans WHERE id = %s AND user_id = %s",
+            (scan_id, user_id))
         scan = cursor.fetchone()
         if not scan:
             return None  # Scan introuvable
@@ -349,7 +351,7 @@ def get_scan_detail(scan_id):
         conn.close()
 
 
-def delete_scan(scan_id):
+def delete_scan(scan_id, user_id):
     """
     Supprime définitivement un scan et toutes ses données liées.
 
@@ -359,12 +361,14 @@ def delete_scan(scan_id):
 
     Paramètres :
         scan_id (int) : identifiant du scan à supprimer
+        user_id (int) : propriétaire du scan (aucun autre ne le supprime)
     """
     conn = get_connection()
     cursor = conn.cursor()
     try:
         cursor.execute(
-            "DELETE FROM scans WHERE id = %s", (scan_id,))
+            "DELETE FROM scans WHERE id = %s AND user_id = %s",
+            (scan_id, user_id))
         conn.commit()
     finally:
         cursor.close()

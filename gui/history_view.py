@@ -194,7 +194,7 @@ class HistoryView(tk.Frame):
 
         idx     = self._tree.index(sel[0])    # position 0-based dans le tableau
         scan_id = self._scan_ids[idx]
-        result  = get_scan_detail(scan_id)    # requête DB : hôtes, ports, vulns
+        result  = get_scan_detail(scan_id, self.user["id"])    # requête DB : hôtes, ports, vulns
 
         if result:
             self.on_load_result(result)
@@ -222,7 +222,7 @@ class HistoryView(tk.Frame):
 
         idx     = self._tree.index(sel[0])
         scan_id = self._scan_ids[idx]
-        delete_scan(scan_id)    # suppression en cascade dans scan_hosts, scan_ports, scan_vulns
+        delete_scan(scan_id, self.user["id"])    # suppression en cascade dans scan_hosts, scan_ports, scan_vulns
         self.refresh()
 
     def _clear_all(self):
@@ -240,6 +240,6 @@ class HistoryView(tk.Frame):
             return   # annulation par l'utilisateur
 
         for scan_id in self._scan_ids:
-            delete_scan(scan_id)
+            delete_scan(scan_id, self.user["id"])
 
         self.refresh()
