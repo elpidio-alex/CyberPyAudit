@@ -8,6 +8,7 @@ Email : amoussouelpidioalexis@gmail.com
 import tkinter as tk
 from tkinter import ttk
 import threading
+from datetime import datetime
 from scanner import NetworkScanner
 from db import save_scan
 
@@ -45,10 +46,6 @@ class ScanView(tk.Frame):
         self.C            = colors
         self.user         = user
         self.on_scan_done = on_scan_done
-
-        # Instance du scanner réseau ; _log est passé comme callback
-        # pour que scanner.py puisse écrire dans la console sans dépendre de Tkinter.
-        self.scanner = NetworkScanner(log_callback=self._log)
 
         self._build()
 
@@ -239,11 +236,35 @@ class ScanView(tk.Frame):
             target    : adresse IP ou plage CIDR cible.
         """
         try:
-            result = self.scanner.run(scan_type, target)
-            save_scan(self.user["id"], result)              # persistance MySQL
-            self.after(0, lambda: self._on_done(result))   # retour thread principal
+            # Créé ici et non au démarrage : si Nmap manque, le reste de
+            # l'application (historique, exports) doit rester utilisable
+            scanner = NetworkScanner(log_callback=self._log)
+            result = scanner.run(scan_type, target)
         except Exception as e:
-            self.after(0, lambda: self._on_error(str(e)))
+            self._sur_principal(self._on_error, str(e))
+            return
+        result["date"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+        try:
+            save_scan(self.user["id"], result)              # persistance MySQL
+        except Exception as e:
+            # Un long scan ne doit pas être perdu parce que la base est
+            # indisponible : on l'affiche, il reste exportable
+            self._log(f"⚠  Scan non enregistré dans l'historique : {e}")
+        self._sur_principal(self._on_done, result)
+
+    def _sur_principal(self, fonction, *args):
+        """
+        Exécute fonction(*args) dans le thread principal. Sans effet si
+        la vue a été fermée entre-temps (déconnexion pendant un scan).
+        """
+        def executer():
+            if self.winfo_exists():
+                fonction(*args)
+        try:
+            self.after(0, executer)
+        except (RuntimeError, tk.TclError):
+            pass
 
     def _on_done(self, result: dict):
         """Appelé dans le thread principal après un scan réussi.
@@ -288,4 +309,4 @@ class ScanView(tk.Frame):
             self._console.insert("end", msg + "\n")
             self._console.see("end")                # auto-scroll vers le bas
             self._console.configure(state="disabled")
-        self.after(0, _write)
+        self._sur_principal(_write)

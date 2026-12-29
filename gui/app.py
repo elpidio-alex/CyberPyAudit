@@ -6,6 +6,7 @@ Email : amoussouelpidioalexis@gmail.com
 """
 
 import tkinter as tk
+from pathlib import Path
 from gui.login_view import LoginView
 from gui.main_view import MainView
 
@@ -30,6 +31,8 @@ COLORS = {
     "row_b":        "#DBEAFE",   # ligne impaire tableau
 }
 
+BASE_DIR = Path(__file__).resolve().parent.parent
+
 
 class App(tk.Tk):
     """
@@ -52,7 +55,7 @@ class App(tk.Tk):
         # Affichée dans la barre des tâches et la barre de titre.
         # Silencieux si le fichier est absent (environnement sans icône).
         try:
-            self.iconbitmap("logo.ico")
+            self.iconbitmap(str(BASE_DIR / "logo.ico"))
         except Exception:
             pass
 
@@ -61,7 +64,7 @@ class App(tk.Tk):
         # Stocké dans self._logo_img pour éviter le garbage collection Tkinter.
         try:
             from tkinter import PhotoImage
-            self._logo_img = PhotoImage(file="logo.png")
+            self._logo_img = PhotoImage(file=str(BASE_DIR / "logo.png"))
             self._logo_img = self._logo_img.subsample(8, 8)
         except Exception:
             pass

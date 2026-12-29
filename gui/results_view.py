@@ -358,7 +358,9 @@ class ResultsView(tk.Frame):
                 # Retour dans le thread principal via after()
                 self.after(0, lambda: self._on_export_done(path, None))
             except Exception as e:
-                self.after(0, lambda: self._on_export_done(path, e))
+                # « e » disparaît à la fin du except, avant l'appel différé
+                erreur = e
+                self.after(0, lambda: self._on_export_done(path, erreur))
 
         threading.Thread(target=_run, daemon=True).start()
 

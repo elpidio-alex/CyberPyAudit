@@ -179,6 +179,6 @@ class MainView(tk.Frame):
         """
         self.user = updated_user
         # Rafraîchit le label "👤 username" en bas de la sidebar
-        self.sidebar._user_lbl.configure(
-            text=f"  👤  {updated_user['username']}"
-    )
+        # (en respectant l'état ouvert ou replié)
+        self.sidebar.user = updated_user
+        self.sidebar._refresh_labels()

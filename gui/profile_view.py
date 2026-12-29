@@ -188,10 +188,19 @@ class ProfileView(tk.Frame):
             return
 
         # ── Validation mot de passe ──────────────────────────
+        if len(new_username) < 3:
+            messagebox.showerror(
+                "Erreur", "Le nom d'utilisateur doit faire au moins 3 caractères.")
+            return
+
         new_hash = None
-        if new_pwd or old_pwd:
+        if new_pwd or old_pwd or confirm_pwd:
             # Vérification de l'ancien mot de passe
-            current_hash = get_password_hash(self.user["id"])
+            try:
+                current_hash = get_password_hash(self.user["id"]) or ""
+            except Exception as e:
+                messagebox.showerror("Erreur", str(e))
+                return
             if not verify_password(current_hash, old_pwd):
                 messagebox.showerror(
                     "Erreur", "Le mot de passe actuel est incorrect.")

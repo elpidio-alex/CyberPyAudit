@@ -159,8 +159,12 @@ class HistoryView(tk.Frame):
         _on_double_click() et _delete_selected().
         """
         self._tree.delete(*self._tree.get_children())
-        scans = get_user_scans(self.user["id"])
         self._scan_ids = []   # liste ordonnée des IDs correspondant aux lignes
+        try:
+            scans = get_user_scans(self.user["id"])
+        except Exception as e:
+            messagebox.showerror("Historique indisponible", str(e))
+            return
 
         for i, s in enumerate(scans):
             tag = "odd" if i % 2 == 0 else "even"
