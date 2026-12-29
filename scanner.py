@@ -29,6 +29,7 @@ Email : amoussouelpidioalexis@gmail.com
 # =============================================================
 
 import nmap
+import re
 import sys
 import os
 
@@ -37,9 +38,41 @@ import os
 # On l'ajoute manuellement si nécessaire pour que python-nmap
 # puisse trouver l'exécutable nmap.exe.
 if sys.platform == "win32":
-    nmap_path = r"C:\Program Files (x86)\Nmap"
-    if nmap_path not in os.environ["PATH"]:
-        os.environ["PATH"] += os.pathsep + nmap_path
+    for _dossier in (r"C:\Program Files (x86)\Nmap", r"C:\Program Files\Nmap"):
+        if os.path.isdir(_dossier) and _dossier not in os.environ["PATH"]:
+            os.environ["PATH"] += os.pathsep + _dossier
+
+
+# Une cible part telle quelle sur la ligne de commande de Nmap, souvent
+# lancé en administrateur : « --script=... » ou « -iL fichier » y seraient
+# interprétés comme des options. Seuls IP, plages, CIDR et noms passent.
+RE_CIBLE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.:*,/-]*")
+LONGUEUR_MAX_CIBLE = 100
+
+
+def valider_cible(cible: str) -> str:
+    """Retourne la cible nettoyée, ou lève ValueError si elle est invalide."""
+    elements = cible.split()
+    if not elements or not all(RE_CIBLE.fullmatch(e) for e in elements):
+        raise ValueError(
+            "Cible invalide. Exemples : 192.168.1.10, 192.168.1.0/24, serveur.local")
+    cible = " ".join(elements)
+    if len(cible) > LONGUEUR_MAX_CIBLE:
+        raise ValueError(f"Cible trop longue ({LONGUEUR_MAX_CIBLE} caractères maximum).")
+    return cible
+
+
+def signale_vulnerabilite(sortie: str) -> bool:
+    """
+    True si la sortie d'un script NSE signale une vulnérabilité.
+    « State: NOT VULNERABLE » contient aussi le mot VULNERABLE, et cite
+    la CVE testée : ce cas doit être écarté en premier.
+    """
+    reste = sortie.replace("NOT VULNERABLE", "")
+    if "VULNERABLE" in reste:
+        return True
+    return "CVE" in reste and "NOT VULNERABLE" not in sortie
+
 
 
 # =============================================================
@@ -70,7 +103,12 @@ class NetworkScanner:
                 Si None, les logs sont ignorés (lambda vide).
         """
         # Instance du scanner Nmap (python-nmap)
-        self.nm = nmap.PortScanner()
+        try:
+            self.nm = nmap.PortScanner()
+        except nmap.PortScannerError as e:
+            raise RuntimeError(
+                "Nmap introuvable. Installez-le depuis https://nmap.org "
+                f"puis réessayez. Détail : {e}")
 
         # Callback de log — lambda vide si non fourni
         self.log = log_callback or (lambda msg: None)
@@ -280,6 +318,17 @@ class NetworkScanner:
                 "vendor":   "-",
             })
 
+            # ── Scripts exécutés sur l'hôte, hors port ───────
+            # C'est là que se trouvent les smb-vuln-* (EternalBlue...)
+            for script in self.nm[h].get("hostscript", []):
+                output = script.get("output", "")
+                if signale_vulnerabilite(output):
+                    vulns.append({
+                        "cve":     script.get("id", ""),
+                        "host":    h,
+                        "details": output.strip()[:2000],
+                    })
+
             # ── Analyse des protocoles (tcp, udp...) ─────────
             for proto in self.nm[h].all_protocols():
 
@@ -312,17 +361,16 @@ class NetworkScanner:
 
                         # Critère : "VULNERABLE" ou "CVE" dans
                         # la sortie — indicateur de vulnérabilité
-                        if "VULNERABLE" in output or \
-                                "CVE" in output:
+                        if signale_vulnerabilite(output):
                             vulns.append({
                                 # Nom du script NSE (ex: vuln-ms17-010)
                                 "cve":     script_name,
                                 # Hôte:port concerné
                                 "host":    f"{h}:{port}",
-                                # Premiers 200 caractères de la sortie
+                                # Premiers 2000 caractères de la sortie
                                 # (troncature pour éviter les entrées
                                 #  trop longues en base de données)
-                                "details": output[:200],
+                                "details": output.strip()[:2000],
                             })
 
             self.log(
@@ -368,6 +416,8 @@ class NetworkScanner:
         Lève :
             ValueError : si scan_type est inconnu
         """
+        target = valider_cible(target)
+
         if scan_type == "Host Discovery":
             return self.host_discovery(target)
 
