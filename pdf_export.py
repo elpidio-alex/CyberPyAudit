@@ -175,7 +175,7 @@ def _section(pdf: ScanPDF, title: str):
 
 
 def _table(pdf: ScanPDF, headers: list,
-           rows: list, highlight: bool = False,
+           rows: list,
            col_widths: list = None):
     """
     Génère un tableau structuré avec en-tête et lignes alternées.
@@ -184,7 +184,6 @@ def _table(pdf: ScanPDF, headers: list,
         pdf        (ScanPDF) : instance du document PDF
         headers    (list)    : liste des titres de colonnes
         rows       (list)    : liste de listes de valeurs
-        highlight  (bool)    : True pour le tableau vulnérabilités
         col_widths (list)    : largeurs en mm de chaque colonne.
                                Si None, toutes les colonnes ont
                                la même largeur (190/nb_colonnes).
@@ -212,15 +211,8 @@ def _table(pdf: ScanPDF, headers: list,
     # ── Lignes de données ────────────────────────────────────
     pdf.set_font("Helvetica", "", 8)
     for i, row in enumerate(rows):
-        if highlight:
-            pdf.set_fill_color(255, 220, 220)
-            pdf.set_text_color(*RED)
-        else:
-            if i % 2 == 0:
-                pdf.set_fill_color(*GREY_LIGHT)
-            else:
-                pdf.set_fill_color(*GREY_ROW)
-            pdf.set_text_color(*TEXT_DARK)
+        pdf.set_fill_color(*(GREY_LIGHT if i % 2 == 0 else GREY_ROW))
+        pdf.set_text_color(*TEXT_DARK)
 
         for val, w in zip(row, col_widths):
             # Troncature proportionnelle à la largeur de la colonne
@@ -279,8 +271,9 @@ def export_pdf(result: dict,
     # ── Section 1 : Résumé du scan ───────────────────────────
     _section(pdf, "Resume du scan")
 
-    _info_line(pdf, "Date :",
-               datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
+    _info_line(pdf, "Date du scan :",
+               result.get("date")
+               or datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
     _info_line(pdf, "Utilisateur :",
                username or "-")
     _info_line(pdf, "Type de scan :",
@@ -344,19 +337,20 @@ def export_pdf(result: dict,
     vulns = result.get("vulns", [])
     if vulns:
         _section(pdf, "Vulnerabilites detectees")
-        # CVE:45  Hote:32  Details:113 = 190mm
-        _table(
-            pdf,
-            ["CVE / Script", "Hote concerne", "Details"],
-            [
-                [v.get("cve",     "-"),
-                 v.get("host",    "-"),
-                 v.get("details", "-")]
-                for v in vulns
-            ],
-            highlight=True,
-            col_widths=[45, 32, 113]
-        )
+        # Un bloc par vulnérabilité : dans un tableau, les détails
+        # étaient coupés à une cinquantaine de caractères
+        for v in vulns:
+            pdf.set_font("Helvetica", "B", 9)
+            pdf.set_text_color(*RED)
+            pdf.multi_cell(
+                0, 6, safe_text(f"{v.get('cve') or '-'}  |  {v.get('host') or '-'}"),
+                new_x="LMARGIN", new_y="NEXT")
+            pdf.set_font("Helvetica", "", 8)
+            pdf.set_text_color(*TEXT_DARK)
+            pdf.multi_cell(
+                0, 4, safe_text(v.get("details") or "-"),
+                new_x="LMARGIN", new_y="NEXT")
+            pdf.ln(2)
 
     # ── Génération du fichier PDF ────────────────────────────
     pdf.output(filename)
